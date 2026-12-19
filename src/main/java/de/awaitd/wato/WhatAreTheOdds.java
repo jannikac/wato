@@ -8,6 +8,9 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.NbtTagArgument;
+import com.mojang.brigadier.StringReader;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -116,6 +119,26 @@ public class WhatAreTheOdds implements ModInitializer {
         }
     }
 
+    /**
+     * Text of a challenge from /odds challenge. If the whole argument is one quoted string, it is decoded with
+     * vanilla's SNBT parser: that is how the dialog sends it (the client escapes newlines, quotes, ... SNBT-style),
+     * and it also strips the quotes when typed as /odds challenge Steve "foo bar". Anything else is used as typed.
+     */
+    private static String challengeText(String raw) {
+        if (raw.length() >= 2 && (raw.startsWith("\"") || raw.startsWith("'"))) {
+            try {
+                StringReader reader = new StringReader(raw);
+                Optional<String> decoded = NbtTagArgument.nbtTag().parse(reader).asString();
+                if (!reader.canRead() && decoded.isPresent()) {
+                    return decoded.get().strip();
+                }
+            } catch (CommandSyntaxException ignored) {
+                // not a single quoted string, use it as typed
+            }
+        }
+        return raw.strip();
+    }
+
     private static Component title() {
         return Component.literal("==== Was sind die Odds? ====").withStyle(ChatFormatting.AQUA);
     }
@@ -189,6 +212,7 @@ public class WhatAreTheOdds implements ModInitializer {
                         Optional.of(new TextInput.MultilineOptions(Optional.of(3), Optional.empty()))))
         );
 
+        // The client escapes $(text) as an SNBT string (newline -> \n, ' -> \', ...); challengeText() undoes it.
         ActionButton confirmButton = actionButton("Bestätigen", String.format("/odds challenge %s \"$(text)\"", target.getName().getString()));
         CommonDialogData common = commonData(String.format("Schreib deine Odds-Nachricht an %s.", target.getName().getString()), inputs);
         return new MultiActionDialog(common, List.of(cancelButton(), confirmButton), Optional.empty(), 2);
@@ -286,14 +310,14 @@ public class WhatAreTheOdds implements ModInitializer {
                             return 1;
                         })
                         .then(Commands.literal("challenge").then(Commands.argument("target", EntityArgument.player())
-                                .then(Commands.argument("text", StringArgumentType.string())
+                                .then(Commands.argument("text", StringArgumentType.greedyString())
                                         .executes(context -> {
                                             ServerPlayer sourcePlayer = context.getSource().getPlayer();
                                             ServerPlayer targetPlayer = EntityArgument.getPlayer(context, "target");
 
                                             if (sourcePlayer != null && targetPlayer != null && !sourcePlayer.equals(targetPlayer)) {
                                                 // Start a new challenge
-                                                startChallenge(sourcePlayer, targetPlayer, StringArgumentType.getString(context, "text"));
+                                                startChallenge(sourcePlayer, targetPlayer, challengeText(StringArgumentType.getString(context, "text")));
                                             } else {
                                                 context.getSource().sendFailure(Component.literal("Ungültige Spielerauswahl. Du kannst dich nicht selbst herausfordern"));
                                             }
