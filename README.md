@@ -50,7 +50,8 @@ fixes land there. Older versions live on frozen `mcX.Y` branches that only get b
 
 | Branch   | Minecraft |
 |----------|-----------|
-| `main`   | 26.3      |
+| `main`   | 26.4.1    |
+| `mc26.3` | 26.3      |
 | `mc26.2` | 26.2      |
 | `mc26.1` | 26.1.2    |
 
@@ -63,10 +64,10 @@ Branches differ only in those version lines; all code changes are shared.
 
 ### When a new Minecraft version comes out
 
-1. While `main` still targets the current version, freeze it in a branch, e.g. for 26.3:
+1. While `main` still targets the current version, freeze it in a branch, e.g. for 26.4:
    ```bash
-   git branch mc26.3
-   git push -u origin mc26.3
+   git branch mc26.4
+   git push -u origin mc26.4
    ```
 2. On `main`, update `minecraft_version`, `fabric_api_version`, `loom_version` (if needed) and the `"minecraft"`
    dependency in `fabric.mod.json`. Commit as `update for mc X.Y`.
@@ -74,6 +75,8 @@ Branches differ only in those version lines; all code changes are shared.
      `https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml`.
    - Loom 1.18 can't parse 26.4's version metadata, so 26.4 needs `loom_version=1.19-SNAPSHOT`. Loom 1.20 needs
      Gradle ≥ 9.9 and the wrapper is 9.8.1.
+   - Check the `fabricloader` dependency of the new Fabric API and raise `loader_version` if needed (Fabric API
+     0.170 for 26.4.1 needs loader ≥ 0.20.0), otherwise `runClient`/`runServer` fail.
    - If you forget the `fabric.mod.json` dependency, the jar builds but the server refuses to load it.
 3. Add the new branch to the table above.
 
@@ -118,14 +121,14 @@ tagging manually will desync `mod_version` from the tag (as happened with `v1.1.
 Run it on the branch of each Minecraft version you want to release:
 
 ```bash
-git checkout mc26.2 && ./release.sh v1.1.3   # -> tag v1.1.3+mc26.2
-git checkout main   && ./release.sh v1.1.3   # -> tag v1.1.3+mc26.3 (whatever main targets)
+git checkout mc26.3 && ./release.sh v1.1.4   # -> tag v1.1.4+mc26.3
+git checkout main   && ./release.sh v1.1.4   # -> tag v1.1.4+mc26.4.1 (whatever main targets)
 ```
 
 This:
 1. Refuses to run if the working tree isn't clean, or if the tag already exists.
 2. Builds the full version string from the given version and the current branch's `minecraft_version`
-   (e.g. `v1.1.3` + `26.3` → tag `v1.1.3+mc26.3`, `mod_version=1.1.3+mc26.3`, jar `wato-1.1.3+mc26.3.jar`).
+   (e.g. `v1.1.4` + `26.4.1` → tag `v1.1.4+mc26.4.1`, `mod_version=1.1.4+mc26.4.1`, jar `wato-1.1.4+mc26.4.1.jar`).
    `mod_version` has no leading `v` because Fabric Loader requires strict SemVer.
 3. Updates `mod_version` in `gradle.properties` and commits it (or prints "nothing to commit" if it's already
    right), tags the commit, and pushes the branch and the tag.
