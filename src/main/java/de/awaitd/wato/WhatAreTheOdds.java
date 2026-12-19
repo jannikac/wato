@@ -5,11 +5,11 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.commands.arguments.NbtTagArgument;
-import com.mojang.brigadier.StringReader;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.TagParser;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.ClickEvent;
@@ -127,9 +127,8 @@ public class WhatAreTheOdds implements ModInitializer {
     private static String challengeText(String raw) {
         if (raw.length() >= 2 && (raw.startsWith("\"") || raw.startsWith("'"))) {
             try {
-                StringReader reader = new StringReader(raw);
-                Optional<String> decoded = NbtTagArgument.nbtTag().parse(reader).asString();
-                if (!reader.canRead() && decoded.isPresent()) {
+                Optional<String> decoded = TagParser.create(NbtOps.INSTANCE).parseFully(raw).asString();
+                if (decoded.isPresent()) {
                     return decoded.get().strip();
                 }
             } catch (CommandSyntaxException ignored) {
@@ -310,21 +309,21 @@ public class WhatAreTheOdds implements ModInitializer {
                             return 1;
                         })
                         .then(Commands.literal("challenge").then(Commands.argument("target", EntityArgument.player())
-                                .then(Commands.argument("text", StringArgumentType.greedyString())
+                                .then(Commands.argument("text", StringArgument.greedyString())
                                         .executes(context -> {
                                             ServerPlayer sourcePlayer = context.getSource().getPlayer();
                                             ServerPlayer targetPlayer = EntityArgument.getPlayer(context, "target");
 
                                             if (sourcePlayer != null && targetPlayer != null && !sourcePlayer.equals(targetPlayer)) {
                                                 // Start a new challenge
-                                                startChallenge(sourcePlayer, targetPlayer, challengeText(StringArgumentType.getString(context, "text")));
+                                                startChallenge(sourcePlayer, targetPlayer, challengeText(StringArgument.getString(context, "text")));
                                             } else {
                                                 context.getSource().sendFailure(Component.literal("Ungültige Spielerauswahl. Du kannst dich nicht selbst herausfordern"));
                                             }
 
                                             return 1;
                                         }))))
-                        .then(Commands.literal("respond").then(Commands.argument("number", StringArgumentType.word())
+                        .then(Commands.literal("respond").then(Commands.argument("number", StringArgument.word())
                                         .executes(context -> {
                                             // search for the challenge
                                             Optional<Challenge> result = challenges.stream().filter(challenge -> challenge.targetPlayer == context.getSource().getPlayer() && !challenge.challengeActive).findFirst();
@@ -332,7 +331,7 @@ public class WhatAreTheOdds implements ModInitializer {
                                                 context.getSource().sendFailure(Component.literal("Du hast keine aktiven Odds"));
                                                 return 0;
                                             }
-                                            OptionalInt parsed = parseLenientInt(StringArgumentType.getString(context, "number"));
+                                            OptionalInt parsed = parseLenientInt(StringArgument.getString(context, "number"));
                                             if (parsed.isEmpty()) {
                                                 context.getSource().sendFailure(Component.literal("Du musst eine Zahl eingeben"));
                                                 return 0;
@@ -362,7 +361,7 @@ public class WhatAreTheOdds implements ModInitializer {
                                     return 0;
                                 })
                         )
-                        .then(Commands.literal("guess").then(Commands.argument("number", StringArgumentType.word())
+                        .then(Commands.literal("guess").then(Commands.argument("number", StringArgument.word())
                                 .executes(context -> {
                                     ServerPlayer sender = context.getSource().getPlayer();
                                     if (sender == null) {
@@ -374,7 +373,7 @@ public class WhatAreTheOdds implements ModInitializer {
                                         context.getSource().sendFailure(Component.literal("Du hast keine aktiven Odds"));
                                         return 0;
                                     }
-                                    OptionalInt parsed = parseLenientInt(StringArgumentType.getString(context, "number"));
+                                    OptionalInt parsed = parseLenientInt(StringArgument.getString(context, "number"));
                                     if (parsed.isEmpty()) {
                                         context.getSource().sendFailure(Component.literal("Du musst eine Zahl eingeben"));
                                         return 0;
